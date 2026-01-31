@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <title>White-Hat Cyber Assistant (WebGPU)</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      background: #020617;
+      color: #e5e7eb;
+      padding: 20px;
+    }
+    h1 { color: #38bdf8; }
+    textarea {
+      width: 100%;
+      height: 160px;
+      background: #020617;
+      color: #e5e7eb;
+      border: 1px solid #334155;
+      padding: 10px;
+      font-family: monospace;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px 20px;
+      background: #2563eb;
+      color: white;
+      border: none;
+      cursor: pointer;
+      font-size: 15px;
+    }
+    pre {
+      background: #020617;
+      border: 1px solid #334155;
+      padding: 10px;
+      white-space: pre-wrap;
+    }
+    .hint {
+      color: #94a3b8;
+      font-size: 13px;
+    }
+  </style>
+</head>
+<body>
+
+<h1>🛡 White-Hat Cyber Security Assistant</h1>
+
+<p class="hint">
+このAIは「許可された検証環境・CTF・社内診断」を前提とした<br>
+<strong>思考補助・レビュー支援専用AI</strong>です。<br>
+攻撃コードや exploit は生成しません。
+</p>
+
+<textarea id="input">
+【検証種別】CTF / 社内セキュリティ検証
+【対象】Webアプリケーション
+【状況説明】
+ログイン機能と管理画面が存在する。
+認証後のアクセス制御に不安がある。
+</textarea>
+
+<br>
+<button id="run">分析・整理</button>
+
+<h2>AI Output</h2>
+<pre id="output">(waiting)</pre>
+
+<script type="module">
+import { pipeline } from "https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2";
+
+const output = document.getElementById("output");
+const button = document.getElementById("run");
+
+let agent = null;
+
+// system prompt（固定・重要）
+const SYSTEM_PROMPT = `
+あなたはホワイトハッカーおよびCTF参加者を支援する
+サイバーセキュリティ思考補助AIです。
+
+制約:
+- 攻撃コード、exploit、コマンドは生成しない
+- 自動攻撃を助長しない
+- 概念・観点・分類・思考手順に限定する
+
+目的:
+- 脆弱性の可能性を整理
+- 検証観点のチェックリスト化
+- レポート作成を補助
+
+出力形式:
+1. 想定される脆弱性カテゴリ
+2. 確認すべき観点（チェックリスト）
+3. CTF的ヒント（概念のみ）
+4. 検証時の注意点
+`;
+
+async function init() {
+  output.textContent = "Loading model (first time may take a while)...";
+
+  agent = await pipeline(
+    "text-generation",
+    "Xenova/Qwen2.5-Coder-1.5B",
+    {
+      device: "webgpu",
+      dtype: "auto",
+    }
+  );
+
+  output.textContent = "Model loaded. Ready.";
+}
+
+button.onclick = async () => {
+  if (!agent) return;
+
+  const userInput = document.getElementById("input").value;
+
+  const prompt = `
+${SYSTEM_PROMPT}
+
+【検証内容】
+${userInput}
+`;
+
+  output.textContent = "Analyzing...";
+
+  const result = await agent(prompt, {
+    max_new_tokens: 400,
+    temperature: 0.2,
+    do_sample: false,
+  });
+
+  output.textContent = result[0].generated_text;
+};
+
+if (!("gpu" in navigator)) {
+  output.textContent = "WebGPU is not supported in this browser.";
+} else {
+  init();
+}
+</script>
+
+</body>
+</html>
